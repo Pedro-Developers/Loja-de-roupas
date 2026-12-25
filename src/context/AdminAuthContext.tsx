@@ -34,7 +34,10 @@ interface AdminAuthContextValue {
   employees: AdminEmployee[]
   login: (session: AdminSession) => void
   authenticate: (name: string, email: string, password: string) => AdminSession | null
-  authenticateById: (id: string, password: string) => AdminSession | null
+  authenticateEmployee: (email: string, password: string) => AdminSession | null
+  authenticateAdmin: (email: string, password: string) => AdminSession | null
+  isEmployeeEmail: (email: string) => boolean
+  isAdminEmail: (email: string) => boolean
   addEmployee: (employee: Omit<AdminEmployee, 'id'>) => boolean
   removeEmployee: (id: string) => void
   logout: () => void
@@ -80,6 +83,22 @@ function loadEmployees(): AdminEmployee[] {
   }
 }
 
+interface AdminCredentials {
+  email: string
+  password: string
+}
+
+function loadAdminCredentials(): AdminCredentials | null {
+  const text = localStorage.getItem('atelier-admin-credentials')
+  if (!text) return null
+  try {
+    return JSON.parse(text) as AdminCredentials
+  } catch (error) {
+    console.error('Não foi possível carregar as credenciais administrativas.', error)
+    return null
+  }
+}
+
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AdminSession | null>(loadSession)
   const [employees, setEmployees] = useState<AdminEmployee[]>(loadEmployees)
@@ -104,6 +123,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
           permissions: employee.permissions,
         }
       }
+      localStorage.setItem('atelier-admin-credentials', JSON.stringify({ email, password }))
       return {
         name: name.trim(),
         email,
@@ -111,8 +131,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         permissions: createPermissions('geral'),
       }
     },
-    authenticateById: (id, password) => {
-      const employee = employees.find(item => item.id.toLowerCase() === id.trim().toLowerCase())
+    authenticateEmployee: (email, password) => {
+      const employee = employees.find(item => item.email.toLowerCase() === email.trim().toLowerCase())
       if (!employee || employee.password !== password) return null
       return {
         name: employee.name,
@@ -121,6 +141,23 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         permissions: employee.permissions,
       }
     },
+    authenticateAdmin: (email, password) => {
+      const credentials = loadAdminCredentials()
+      const matchesCredentials = credentials?.email.toLowerCase() === email.trim().toLowerCase() && credentials.password === password
+      const matchesCurrentSession = session?.sector === 'geral' && session.email.toLowerCase() === email.trim().toLowerCase()
+      if (!matchesCredentials && !matchesCurrentSession) return null
+      return {
+        name: session?.name || 'Administrador geral',
+        email: session?.email || credentials?.email || email.trim(),
+        sector: 'geral',
+        permissions: createPermissions('geral'),
+      }
+    },
+    isEmployeeEmail: email =>
+      employees.some(item => item.email.toLowerCase() === email.trim().toLowerCase()),
+    isAdminEmail: email =>
+      loadAdminCredentials()?.email.toLowerCase() === email.trim().toLowerCase() ||
+      (session?.sector === 'geral' && session.email.toLowerCase() === email.trim().toLowerCase()),
     addEmployee: employee => {
       if (employees.some(item => item.email.toLowerCase() === employee.email.toLowerCase())) return false
       const next = [...employees, { ...employee, id: `EMP-${Date.now()}` }]
