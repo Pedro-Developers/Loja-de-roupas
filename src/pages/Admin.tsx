@@ -3,28 +3,13 @@ import { Link } from 'react-router-dom'
 import { BarChart3, Package, ShoppingCart, Users, Settings, Plus, Download, LogOut } from 'lucide-react'
 import { Alert, Button, Card, Field } from '../components/UI'
 import { customers, initialOrders } from '../data/mockData'
+import { sectorLabels, useAdminAuth } from '../context/AdminAuthContext'
 import { useSettings } from '../context/SettingsContext'
 import { useStore } from '../context/StoreContext'
 import type { Category, OrderStatus, Product } from '../types'
 import { formatBRL } from '../utils'
 
 type AdminSection = 'visao' | 'produtos' | 'pedidos' | 'clientes' | 'config'
-type AdminSector = 'geral' | 'produtos' | 'pedidos' | 'clientes' | 'config'
-
-interface AdminSession {
-  name: string
-  email: string
-  sector: AdminSector
-}
-
-const sectorLabels: Record<AdminSector, string> = {
-  geral: 'Admin geral',
-  produtos: 'Produtos',
-  pedidos: 'Pedidos',
-  clientes: 'Clientes',
-  config: 'Configurações',
-}
-
 const menuItems = [
   ['visao', 'Visão Geral', BarChart3],
   ['produtos', 'Produtos', Package],
@@ -33,24 +18,16 @@ const menuItems = [
   ['config', 'Configurações', Settings],
 ] as const
 
-function loadSession(): AdminSession | null {
-  const name = sessionStorage.getItem('atelier-admin-name')
-  const email = sessionStorage.getItem('atelier-admin-email')
-  const sector = sessionStorage.getItem('atelier-admin-sector') as AdminSector | null
-  if (!name || !email || !sector || !(sector in sectorLabels)) return null
-  return { name, email, sector }
-}
-
 function csvCell(value: string | number) {
   const text = String(value)
   return `"${text.replace(/"/g, '""')}"`
 }
 
 export function Admin() {
-  const [session, setSession] = useState<AdminSession | null>(loadSession)
-  const [section, setSection] = useState<AdminSection>('visao')
-  const [loginForm, setLoginForm] = useState({ name: '', email: '', password: '', sector: 'geral' as AdminSector })
-  const [loginError, setLoginError] = useState('')
+  const { session, logout } = useAdminAuth()
+  const [section, setSection] = useState<AdminSection>(
+    session?.sector === 'geral' ? 'visao' : session?.sector || 'visao',
+  )
   const [orders, setOrders] = useState(initialOrders)
   const [statusFilter, setStatusFilter] = useState('Todos')
   const [productSearch, setProductSearch] = useState('')
@@ -68,28 +45,6 @@ export function Admin() {
     if (!session || session.sector === 'geral') return menuItems
     return menuItems.filter(([key]) => key === 'visao' || key === session.sector)
   }, [session])
-
-  const login = (event: FormEvent) => {
-    event.preventDefault()
-    if (loginForm.name.trim().length < 2 || !/.+@.+\..+/.test(loginForm.email) || loginForm.password.length < 6) {
-      setLoginError('Preencha nome, e-mail válido e senha com pelo menos 6 caracteres.')
-      return
-    }
-    const nextSession = { name: loginForm.name.trim(), email: loginForm.email, sector: loginForm.sector }
-    sessionStorage.setItem('atelier-admin-name', nextSession.name)
-    sessionStorage.setItem('atelier-admin-email', nextSession.email)
-    sessionStorage.setItem('atelier-admin-sector', nextSession.sector)
-    setSession(nextSession)
-    setSection(nextSession.sector === 'geral' ? 'visao' : nextSession.sector)
-    setLoginError('')
-  }
-
-  const logout = () => {
-    sessionStorage.removeItem('atelier-admin-name')
-    sessionStorage.removeItem('atelier-admin-email')
-    sessionStorage.removeItem('atelier-admin-sector')
-    setSession(null)
-  }
 
   const createProduct = (event: FormEvent) => {
     event.preventDefault()
@@ -132,21 +87,7 @@ export function Admin() {
     URL.revokeObjectURL(url)
   }
 
-  if (!session) {
-    return <div className="flex min-h-screen items-center justify-center bg-neutral-50 p-4">
-      <form onSubmit={login} noValidate className="w-full max-w-md space-y-5 rounded-lg border border-neutral-200 bg-white p-6">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">ATELIER BASE</p><h1 className="mt-2 text-2xl font-bold">Acesso administrativo</h1><p className="mt-2 text-sm text-neutral-600">Informe o setor em que você está trabalhando.</p></div>
-        <Field label="Nome do colaborador" value={loginForm.name} onChange={event => setLoginForm({ ...loginForm, name: event.target.value })} />
-        <Field label="E-mail administrativo" type="email" value={loginForm.email} onChange={event => setLoginForm({ ...loginForm, email: event.target.value })} />
-        <Field label="Senha" type="password" value={loginForm.password} onChange={event => setLoginForm({ ...loginForm, password: event.target.value })} />
-        <label className="block text-sm font-medium">Setor de trabalho<select value={loginForm.sector} onChange={event => setLoginForm({ ...loginForm, sector: event.target.value as AdminSector })} className="mt-2 w-full rounded-md border border-neutral-300 bg-white px-3 py-3 text-sm">{Object.entries(sectorLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        {loginError && <Alert>{loginError}</Alert>}
-        <Button className="w-full">Entrar no painel</Button>
-        <p className="text-xs text-neutral-500">Demonstração: use qualquer e-mail válido e uma senha com 6 caracteres.</p>
-        <Link to="/" className="block text-center text-sm underline">Voltar para a loja</Link>
-      </form>
-    </div>
-  }
+  if (!session) return null
 
   return <div className="min-h-screen bg-neutral-50 text-neutral-950">
     <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-neutral-200 bg-white p-6 md:flex md:flex-col">

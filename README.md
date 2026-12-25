@@ -27,9 +27,11 @@ npm run build
 - `/checkout` — carrinho e checkout protegido
 - `/pedido-confirmado` — confirmação do pedido
 - `/conta/*` — área do cliente protegida
-- `/admin` — painel administrativo
+- `/login` — login separado dos clientes
+- `/admin/login` — login separado dos administradores
+- `/admin` — painel administrativo protegido
 
-No `/admin`, informe o colaborador, o e-mail, a senha e o setor de trabalho.
+No `/admin/login`, informe o colaborador, o e-mail, a senha e o setor de trabalho.
 O setor limita o menu disponível. A opção "Admin geral" libera todas as áreas.
 As configurações da loja ficam persistidas no navegador e a exportação de dados
 gera um arquivo `.csv` compatível com Excel.

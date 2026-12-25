@@ -1,8 +1,10 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { ProtectedAdminRoute } from './components/ProtectedAdminRoute'
 import { Account } from './pages/Account'
 import { Admin } from './pages/Admin'
+import { AdminLogin } from './pages/AdminLogin'
 import { Checkout } from './pages/Checkout'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -25,7 +27,8 @@ export function App() {
           <Route path="conta/*" element={<ProtectedRoute><Account /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Route>
-        <Route path="admin" element={<Admin />} />
+        <Route path="admin/login" element={<AdminLogin />} />
+        <Route path="admin" element={<ProtectedAdminRoute><Admin /></ProtectedAdminRoute>} />
       </Routes>
     </BrowserRouter>
   )

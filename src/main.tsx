@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { StoreProvider } from './context/StoreContext'
 import { SettingsProvider } from './context/SettingsContext'
+import { AdminAuthProvider } from './context/AdminAuthContext'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
@@ -12,9 +13,11 @@ createRoot(document.getElementById('root')!).render(
     <AuthProvider>
       <CartProvider>
         <StoreProvider>
-          <SettingsProvider>
-            <App />
-          </SettingsProvider>
+          <AdminAuthProvider>
+            <SettingsProvider>
+              <App />
+            </SettingsProvider>
+          </AdminAuthProvider>
         </StoreProvider>
       </CartProvider>
     </AuthProvider>
