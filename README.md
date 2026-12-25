@@ -23,17 +23,21 @@ npm run build
 - `/` — vitrine
 - `/produtos` — catálogo, busca e filtros
 - `/produto/:id` — detalhe da peça
-- `/login` — entrar ou criar conta
+- `/login` — login separado dos clientes
 - `/checkout` — carrinho e checkout protegido
 - `/pedido-confirmado` — confirmação do pedido
 - `/conta/*` — área do cliente protegida
-- `/login` — login separado dos clientes
 - `/admin/login` — login separado dos administradores
 - `/admin` — painel administrativo protegido
 
-No `/admin/login`, informe o colaborador, o e-mail, a senha e o setor de trabalho.
-O setor limita o menu disponível. A opção "Admin geral" libera todas as áreas.
+No `/admin/login`, informe o colaborador, o e-mail e a senha.
+O Admin geral libera todas as áreas. Os funcionários cadastrados entram com
+seu e-mail e senha, e recebem apenas as permissões definidas pelo Admin geral.
+O Admin geral pode cadastrar funcionários em **Funcionários**, definir o setor
+principal e escolher permissões de visualizar, criar, editar e exportar.
 As configurações da loja ficam persistidas no navegador e a exportação de dados
 gera um arquivo `.csv` compatível com Excel.
 
-Os dados são fictícios e ficam em memória durante a sessão. O checkout exige autenticação e o cartão com final `0000` simula uma recusa.
+Os dados são fictícios. Funcionários e configurações ficam persistidos no
+navegador; o checkout exige autenticação e o cartão com final `0000` simula
+uma recusa.

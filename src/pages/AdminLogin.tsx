@@ -4,7 +4,7 @@ import { Alert, Button, Field } from '../components/UI'
 import { useAdminAuth } from '../context/AdminAuthContext'
 
 export function AdminLogin() {
-  const { session, login } = useAdminAuth()
+  const { session, login, authenticate } = useAdminAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState('')
@@ -17,7 +17,12 @@ export function AdminLogin() {
       setError('Preencha nome, e-mail válido e senha com pelo menos 6 caracteres.')
       return
     }
-    login({ name: form.name.trim(), email: form.email, sector: 'geral' })
+    const authenticated = authenticate(form.name, form.email, form.password)
+    if (!authenticated) {
+      setError('Senha incorreta para este funcionário.')
+      return
+    }
+    login(authenticated)
     navigate('/admin', { replace: true })
   }
 
