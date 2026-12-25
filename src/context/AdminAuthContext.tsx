@@ -45,6 +45,9 @@ interface AdminAuthContextValue {
 
 const AdminAuthContext = createContext<AdminAuthContextValue | undefined>(undefined)
 
+const DEFAULT_ADMIN_EMAIL = 'admin@admin.com'
+const DEFAULT_ADMIN_PASSWORD = '123456'
+
 function loadSession(): AdminSession | null {
   const name = sessionStorage.getItem('atelier-admin-name')
   const email = sessionStorage.getItem('atelier-admin-email')
@@ -143,12 +146,15 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     },
     authenticateAdmin: (email, password) => {
       const credentials = loadAdminCredentials()
-      const matchesCredentials = credentials?.email.toLowerCase() === email.trim().toLowerCase() && credentials.password === password
-      const matchesCurrentSession = session?.sector === 'geral' && session.email.toLowerCase() === email.trim().toLowerCase()
-      if (!matchesCredentials && !matchesCurrentSession) return null
+      const normalizedEmail = email.trim().toLowerCase()
+      const matchesDefault = normalizedEmail === DEFAULT_ADMIN_EMAIL && password === DEFAULT_ADMIN_PASSWORD
+      const matchesStored = credentials?.email.toLowerCase() === normalizedEmail && credentials.password === password
+      if (!matchesDefault && !matchesStored) return null
       return {
-        name: session?.name || 'Administrador geral',
-        email: session?.email || credentials?.email || email.trim(),
+        name: session?.sector === 'geral' && session.email.toLowerCase() === normalizedEmail
+          ? session.name
+          : 'Administrador geral',
+        email: email.trim(),
         sector: 'geral',
         permissions: createPermissions('geral'),
       }
@@ -156,6 +162,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     isEmployeeEmail: email =>
       employees.some(item => item.email.toLowerCase() === email.trim().toLowerCase()),
     isAdminEmail: email =>
+      email.trim().toLowerCase() === DEFAULT_ADMIN_EMAIL ||
       loadAdminCredentials()?.email.toLowerCase() === email.trim().toLowerCase() ||
       (session?.sector === 'geral' && session.email.toLowerCase() === email.trim().toLowerCase()),
     addEmployee: employee => {

@@ -35,7 +35,7 @@ export function AdminLogin() {
         <Field label="Senha" type="password" value={form.password} onChange={event => setForm({ ...form, password: event.target.value })} />
         {error && <Alert>{error}</Alert>}
         <Button className="w-full">Entrar no painel</Button>
-        <p className="text-xs text-neutral-500">Demonstração: use qualquer e-mail válido e uma senha com 6 caracteres.</p>
+        <p className="text-xs text-neutral-500">Demonstração: use admin@admin.com e senha 123456.</p>
         <Link to="/" className="block text-sm underline">Voltar para a loja</Link>
       </form>
     </div>
