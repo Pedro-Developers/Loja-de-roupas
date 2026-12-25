@@ -34,6 +34,7 @@ interface AdminAuthContextValue {
   employees: AdminEmployee[]
   login: (session: AdminSession) => void
   authenticate: (name: string, email: string, password: string) => AdminSession | null
+  authenticateById: (id: string, password: string) => AdminSession | null
   addEmployee: (employee: Omit<AdminEmployee, 'id'>) => boolean
   removeEmployee: (id: string) => void
   logout: () => void
@@ -108,6 +109,16 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         email,
         sector: 'geral',
         permissions: createPermissions('geral'),
+      }
+    },
+    authenticateById: (id, password) => {
+      const employee = employees.find(item => item.id.toLowerCase() === id.trim().toLowerCase())
+      if (!employee || employee.password !== password) return null
+      return {
+        name: employee.name,
+        email: employee.email,
+        sector: employee.sector,
+        permissions: employee.permissions,
       }
     },
     addEmployee: employee => {

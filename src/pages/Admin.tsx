@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, Package, ShoppingCart, Users, Settings, Plus, Download, LogOut, UserCog, Trash2 } from 'lucide-react'
+import { BarChart3, Package, ShoppingCart, Users, Settings, Plus, Download, LogOut, UserCog, Trash2, CircleHelp, X } from 'lucide-react'
 import { Alert, Button, Card, Field } from '../components/UI'
 import { customers, initialOrders } from '../data/mockData'
 import { createPermissions, sectorLabels, useAdminAuth, type AdminAction, type AdminArea } from '../context/AdminAuthContext'
@@ -26,6 +26,39 @@ const actionLabels: Record<AdminAction, string> = {
   export: 'Exportar',
 }
 
+const helpText: Record<AdminSection, { title: string; description: string; tips: string[] }> = {
+  visao: {
+    title: 'Visão geral',
+    description: 'Acompanhe os principais indicadores da loja.',
+    tips: ['Use os cartões para conferir vendas, pedidos pendentes, estoque e ticket médio.', 'A tabela mostra os pedidos recentes.'],
+  },
+  produtos: {
+    title: 'Produtos',
+    description: 'Pesquise, acompanhe e cadastre peças do catálogo.',
+    tips: ['Use a busca por nome ou SKU.', 'Se você tiver permissão, use Novo Produto para cadastrar uma peça.', 'Confira o estoque antes de confirmar alterações.'],
+  },
+  pedidos: {
+    title: 'Pedidos',
+    description: 'Filtre pedidos e atualize o status conforme o andamento.',
+    tips: ['Selecione um filtro para localizar pedidos por status.', 'A opção Atualizar fica disponível apenas com permissão de edição.'],
+  },
+  clientes: {
+    title: 'Clientes',
+    description: 'Consulte os dados de compra dos clientes.',
+    tips: ['Use esta área para acompanhar pedidos e valor gasto.', 'Exporte a planilha quando precisar compartilhar os dados.'],
+  },
+  config: {
+    title: 'Configurações',
+    description: 'Atualize dados da loja, frete e formas de pagamento.',
+    tips: ['Escolha a aba que deseja alterar.', 'Revise os campos e clique em Salvar alterações.', 'A edição só fica disponível para quem tem permissão.'],
+  },
+  funcionarios: {
+    title: 'Funcionários',
+    description: 'Cadastre colaboradores e defina seus acessos.',
+    tips: ['Use Novo funcionário para criar um acesso.', 'Informe o ID exibido na tabela para o colaborador entrar pelo login da loja.', 'A permissão Visualizar é obrigatória; marque apenas os acessos necessários.'],
+  },
+}
+
 function csvCell(value: string | number) {
   const text = String(value)
   return `"${text.replace(/"/g, '""')}"`
@@ -41,6 +74,7 @@ export function Admin() {
   const [productSearch, setProductSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [showEmployeeForm, setShowEmployeeForm] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
   const [employeeError, setEmployeeError] = useState('')
   const [employeeForm, setEmployeeForm] = useState({
     name: '',
@@ -154,7 +188,7 @@ export function Admin() {
     <main className="p-5 md:ml-64 md:p-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs text-neutral-500">{session.name} · {sectorLabels[session.sector]}</p><h1 className="mt-1 text-2xl font-bold">{menuItems.find(([key]) => key === section)?.[1]}</h1></div>
-        <div className="flex gap-2">{section === 'produtos' && can('produtos', 'create') && <Button onClick={() => setShowForm(true)}><Plus size={16} className="mr-2 inline" />Novo Produto</Button>}{section === 'funcionarios' && <Button onClick={() => setShowEmployeeForm(true)}><Plus size={16} className="mr-2 inline" />Novo funcionário</Button>}{(section === 'funcionarios' || can(section as AdminArea, 'export')) && <Button variant="secondary" onClick={exportCsv}><Download size={16} className="mr-2 inline" />Exportar planilha</Button>}</div>
+        <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setShowHelp(true)}><CircleHelp size={16} className="mr-2 inline" />Ajuda</Button>{section === 'produtos' && can('produtos', 'create') && <Button onClick={() => setShowForm(true)}><Plus size={16} className="mr-2 inline" />Novo Produto</Button>}{section === 'funcionarios' && <Button onClick={() => setShowEmployeeForm(true)}><Plus size={16} className="mr-2 inline" />Novo funcionário</Button>}{(section === 'funcionarios' || can(section as AdminArea, 'export')) && <Button variant="secondary" onClick={exportCsv}><Download size={16} className="mr-2 inline" />Exportar planilha</Button>}</div>
       </div>
 
       {section === 'visao' && <div className="space-y-6"><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[['Vendas (30 dias)', 'R$ 48.920,00'], ['Pedidos pendentes', '14'], ['Peças em estoque', String(products.reduce((sum, item) => sum + item.stock, 0))], ['Ticket médio', 'R$ 342,10']].map(([label, value]) => <Card key={label}><p className="text-sm text-neutral-500">{label}</p><p className="mt-2 text-2xl font-bold">{value}</p></Card>)}</div><Card><h2 className="mb-4 font-bold">Pedidos recentes</h2><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="py-3">Pedido</th><th>Cliente</th><th>Status</th><th>Total</th></tr></thead><tbody>{orders.slice(0, 4).map(order => <tr key={order.id} className="border-b"><td className="py-3">{order.id}</td><td>{order.customer}</td><td>{order.status}</td><td>{formatBRL(order.total)}</td></tr>)}</tbody></table></div></Card></div>}
@@ -175,9 +209,17 @@ export function Admin() {
       </Card>}
 
       {section === 'funcionarios' && session.sector === 'geral' && <div className="space-y-5">
-        <Card className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="py-3">Funcionário</th><th>E-mail</th><th>Setor</th><th>Permissões</th><th>Ações</th></tr></thead><tbody>{employees.map(employee => <tr key={employee.id} className="border-b"><td className="py-3 font-semibold">{employee.name}</td><td>{employee.email}</td><td>{sectorLabels[employee.sector]}</td><td>{Object.entries(employee.permissions).filter(([, actions]) => actions.length).map(([area, actions]) => <span key={area} className="mr-2 inline-block rounded bg-neutral-100 px-2 py-1 text-xs">{sectorLabels[area as AdminArea]}: {actions.map(action => actionLabels[action]).join(', ')}</span>)}</td><td><button onClick={() => removeEmployee(employee.id)} aria-label={`Remover ${employee.name}`} className="rounded border border-neutral-300 p-2"><Trash2 size={15} /></button></td></tr>)}</tbody></table>{employees.length === 0 && <p className="py-8 text-center text-sm text-neutral-500">Nenhum funcionário cadastrado.</p>}</Card>
+        <Card className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="py-3">Funcionário</th><th>ID / tag</th><th>E-mail</th><th>Setor</th><th>Permissões</th><th>Ações</th></tr></thead><tbody>{employees.map(employee => <tr key={employee.id} className="border-b"><td className="py-3 font-semibold">{employee.name}</td><td><code className="rounded bg-neutral-100 px-2 py-1 text-xs">{employee.id}</code></td><td>{employee.email}</td><td>{sectorLabels[employee.sector]}</td><td>{Object.entries(employee.permissions).filter(([, actions]) => actions.length).map(([area, actions]) => <span key={area} className="mr-2 inline-block rounded bg-neutral-100 px-2 py-1 text-xs">{sectorLabels[area as AdminArea]}: {actions.map(action => actionLabels[action]).join(', ')}</span>)}</td><td><button onClick={() => removeEmployee(employee.id)} aria-label={`Remover ${employee.name}`} className="rounded border border-neutral-300 p-2"><Trash2 size={15} /></button></td></tr>)}</tbody></table>{employees.length === 0 && <p className="py-8 text-center text-sm text-neutral-500">Nenhum funcionário cadastrado.</p>}</Card>
         {showEmployeeForm && <Card><h2 className="text-xl font-bold">Cadastrar funcionário</h2><form onSubmit={saveEmployee} noValidate className="mt-5 grid gap-4 md:grid-cols-2"><Field label="Nome completo" value={employeeForm.name} onChange={event => setEmployeeForm({ ...employeeForm, name: event.target.value })} /><Field label="E-mail" type="email" value={employeeForm.email} onChange={event => setEmployeeForm({ ...employeeForm, email: event.target.value })} /><Field label="Senha inicial" type="password" value={employeeForm.password} onChange={event => setEmployeeForm({ ...employeeForm, password: event.target.value })} /><label className="block text-sm font-medium">Setor principal<select value={employeeForm.sector} onChange={event => setEmployeeForm({ ...employeeForm, sector: event.target.value as AdminArea })} className="mt-2 w-full rounded-md border border-neutral-300 px-3 py-3">{(['produtos', 'pedidos', 'clientes', 'config'] as AdminArea[]).map(area => <option key={area} value={area}>{sectorLabels[area]}</option>)}</select></label><fieldset className="md:col-span-2"><legend className="text-sm font-medium">Permissões no setor</legend><div className="mt-3 flex flex-wrap gap-3">{(['view', 'create', 'edit', 'export'] as AdminAction[]).map(action => <label key={action} className="flex items-center gap-2 rounded-md border border-neutral-300 px-3 py-2 text-sm"><input type="checkbox" checked={action === 'view' || employeeForm.actions.includes(action)} disabled={action === 'view'} onChange={() => toggleEmployeeAction(action)} />{actionLabels[action]}</label>)}</div></fieldset>{employeeError && <div className="md:col-span-2"><Alert>{employeeError}</Alert></div>}<div className="flex justify-end gap-2 md:col-span-2"><Button type="button" variant="secondary" onClick={() => { setShowEmployeeForm(false); setEmployeeError('') }}>Cancelar</Button><Button>Salvar funcionário</Button></div></form></Card>}
       </div>}
     </main>
+    {showHelp && <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/50 p-4" onClick={() => setShowHelp(false)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="admin-help-title" className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl" onClick={event => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-500">Guia rápido</p><h2 id="admin-help-title" className="mt-1 text-xl font-bold">{helpText[section].title}</h2></div><button type="button" onClick={() => setShowHelp(false)} aria-label="Fechar ajuda" className="rounded-md border border-neutral-300 p-2"><X size={18} /></button></div>
+        <p className="mt-4 text-sm text-neutral-600">{helpText[section].description}</p>
+        <ul className="mt-4 space-y-3">{helpText[section].tips.map(tip => <li key={tip} className="flex gap-3 text-sm"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-600" /><span>{tip}</span></li>)}</ul>
+        <p className="mt-5 rounded-md bg-neutral-100 p-3 text-xs text-neutral-600">O acesso disponível depende das permissões do seu setor. Caso uma ferramenta não apareça, solicite acesso ao administrador geral.</p>
+      </section>
+    </div>}
   </div>
 }
