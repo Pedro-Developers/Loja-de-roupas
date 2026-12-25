@@ -36,6 +36,7 @@ interface AdminAuthContextValue {
   authenticate: (name: string, email: string, password: string) => AdminSession | null
   authenticateEmployee: (email: string, password: string) => AdminSession | null
   authenticateAdmin: (email: string, password: string) => AdminSession | null
+  authenticateGoogle: (email: string) => AdminSession | null
   isEmployeeEmail: (email: string) => boolean
   isAdminEmail: (email: string) => boolean
   addEmployee: (employee: Omit<AdminEmployee, 'id'>) => boolean
@@ -155,6 +156,26 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
           ? session.name
           : 'Administrador geral',
         email: email.trim(),
+        sector: 'geral',
+        permissions: createPermissions('geral'),
+      }
+    },
+    authenticateGoogle: email => {
+      const normalizedEmail = email.trim().toLowerCase()
+      const employee = employees.find(item => item.email.toLowerCase() === normalizedEmail)
+      if (employee) {
+        return {
+          name: employee.name,
+          email: employee.email,
+          sector: employee.sector,
+          permissions: employee.permissions,
+        }
+      }
+      const credentials = loadAdminCredentials()
+      if (normalizedEmail !== DEFAULT_ADMIN_EMAIL && credentials?.email.toLowerCase() !== normalizedEmail) return null
+      return {
+        name: 'Administrador geral',
+        email,
         sector: 'geral',
         permissions: createPermissions('geral'),
       }

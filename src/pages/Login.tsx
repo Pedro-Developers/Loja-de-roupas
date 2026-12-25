@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Alert, Button, Card, Field } from '../components/UI'
 import { useAdminAuth } from '../context/AdminAuthContext'
@@ -11,10 +11,67 @@ export function Login() {
   const [password, setPassword] = useState('')
 
   const [error, setError] = useState('')
-  const { login } = useAuth()
-  const { login: loginAdmin, authenticateEmployee, authenticateAdmin, isEmployeeEmail, isAdminEmail } = useAdminAuth()
+  const googleButtonRef = useRef<HTMLDivElement>(null)
+  const { login, loginGoogle } = useAuth()
+  const { login: loginAdmin, authenticateEmployee, authenticateAdmin, authenticateGoogle, isEmployeeEmail, isAdminEmail } = useAdminAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '177840961584-bfddjg2l8lugdgpafbmrdcb35blamqh2.apps.googleusercontent.com'
+
+  const handleGoogleCredential = useCallback(async (response: GoogleCredentialResponse) => {
+    setError('')
+    try {
+      const googleUser = await loginGoogle(response.credential)
+      const adminSession = authenticateGoogle(googleUser.email)
+      if (adminSession) {
+        loginAdmin(adminSession)
+        navigate('/admin', { replace: true })
+        return
+      }
+      navigate(location.state?.from || '/conta', { replace: true })
+    } catch (googleError) {
+      setError(googleError instanceof Error ? googleError.message : 'Não foi possível autenticar com o Google.')
+    }
+  }, [authenticateGoogle, location.state?.from, loginAdmin, loginGoogle, navigate])
+
+  useEffect(() => {
+    let cancelled = false
+    if (tab !== 'login') return () => { cancelled = true }
+
+    const initializeGoogle = () => {
+      if (cancelled || !window.google || !googleButtonRef.current) return
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleGoogleCredential,
+      })
+      googleButtonRef.current.innerHTML = ''
+      window.google.accounts.id.renderButton(googleButtonRef.current, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'rectangular',
+        width: 360,
+      })
+    }
+
+    if (window.google) {
+      initializeGoogle()
+      return () => { cancelled = true }
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = initializeGoogle
+    script.onerror = () => setError('Não foi possível carregar o login do Google.')
+    document.head.appendChild(script)
+    return () => {
+      cancelled = true
+      script.onload = null
+      script.onerror = null
+    }
+  }, [googleClientId, handleGoogleCredential, tab])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -48,6 +105,7 @@ export function Login() {
       <p className="text-xs text-neutral-500">Use pelo menos 6 caracteres. O acesso é demonstrativo.</p>
       {error && <Alert>{error}</Alert>}
       <Button className="w-full">{tab === 'login' ? 'Entrar' : 'Criar conta e ir para o pagamento'}</Button>
+      {tab === 'login' && <><div className="flex items-center gap-3 text-xs text-neutral-500"><span className="h-px flex-1 bg-neutral-200" />ou<span className="h-px flex-1 bg-neutral-200" /></div><div ref={googleButtonRef} className="flex justify-center" /></>}
       <button type="button" className="w-full text-sm underline">Esqueci minha senha</button>
     </form>
   )

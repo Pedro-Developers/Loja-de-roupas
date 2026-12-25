@@ -5,6 +5,7 @@ import type { User } from '../types'
 interface AuthContextValue {
   user: User | null
   login: (email: string, name?: string) => void
+  loginGoogle: (credential: string) => Promise<User>
   logout: () => void
 }
 
@@ -15,6 +16,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(() => ({
     user,
     login: (email, name) => setUser({ name: name || demoUser.name, email }),
+    loginGoogle: async credential => {
+      const response = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential }),
+      })
+      const data = await response.json() as { user?: User; error?: string }
+      if (!response.ok || !data.user) {
+        throw new Error(data.error || 'Não foi possível autenticar com o Google.')
+      }
+      setUser(data.user)
+      return data.user
+    },
     logout: () => setUser(null),
   }), [user])
 
